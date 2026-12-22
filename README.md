@@ -1,8 +1,39 @@
+<div align="center">
+
+<img src="assets/snip300.png" width="120" alt="Snip300 logo">
+
 # Snip300
 
-300 dpi snip + 1000 dpi basic drawing
+**300 dpi snip + 1000 dpi basic drawing**
 
-<p align="center"><img src="assets/snip300.png" width="160" alt="Snip300 logo"></p>
+[![Version](https://img.shields.io/github/v/release/sinemguntepe/Snip300?label=version)](https://github.com/sinemguntepe/Snip300/releases/latest)
+[![Licence](https://img.shields.io/github/license/sinemguntepe/Snip300?label=licence)](LICENSE)
+
+<img src="assets/screenshots/preview.png" width="820" alt="Preview window: a snip with an ellipse, an arrow and a text drawn on it">
+
+## Download
+
+**[Snip300-v1.0.0.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.0.0/Snip300-v1.0.0.zip)** (22 MB)
+
+Extract the zip and run `Snip300.exe`. Python is not needed.
+
+[All releases](https://github.com/sinemguntepe/Snip300/releases) · [Run with Python](#installation-with-python) · [Usage](#usage)
+
+</div>
+
+> [!NOTE]
+> `Snip300.exe` is not digitally signed, so SmartScreen or an antivirus program may show a warning.
+
+<table align="center">
+<tr>
+<td align="center" width="25%"><h3>300 dpi</h3>screen snips<br><sub>PNG, TIFF, JPG, PDF</sub></td>
+<td align="center" width="25%"><h3>1000 dpi</h3>simple drawings<br><sub>or vector PDF</sub></td>
+<td align="center" width="25%"><h3>1063 / 2244 px</h3>single column / full page<br><sub>90 mm / 190 mm</sub></td>
+<td align="center" width="25%"><h3>Offline</h3>works without internet<br><sub>MIT licence</sub></td>
+</tr>
+</table>
+
+## Why Snip300
 
 Academic articles often need screen snips at 300 dpi resolution, so Snip300 was designed differently
 from the snipping app that comes with the computer. It captures the region of the screen you select and
@@ -16,29 +47,42 @@ The program also lets you make simple drawings at **1000 dpi**.
 Academic journals usually ask for these widths (1063 px for a single column, 2244 px for a full page), so
 the current pixel sizes follow them; new sizes may be added in later versions.
 
----
+## Features
 
-## 1. Installation (once)
+<table>
+<tr>
+<td width="50%"><img src="assets/screenshots/drawing.png" alt="Drawing window with a simply supported beam"><br><b>Draw on a blank page</b><br>Lines, arrows, shapes and text, saved at 1000 dpi or as vector PDF. Column widths, A4 and A3.</td>
+<td width="50%"><img src="assets/screenshots/preview-light.png" alt="Preview window in light mode"><br><b>Mark up a snip</b><br>Pen, highlighter, arrows, shapes, text and crop, right after the snip. Dark and light mode.</td>
+</tr>
+</table>
+
+- **Exact sizes:** choose single column or full page; the pixel size, the printed size and the scale are shown before you save.
+- **Clear warnings:** the program tells you when a snip has to be enlarged to reach the width.
+- **Editable later:** marks are kept in a `.snip300` file next to the image, so you can reopen and change them.
+- **One key:** `PrtScn` captures the whole monitor while the program is running.
+- **Zoom:** mouse wheel, or type a percentage.
+
+## Installation with Python
 
 1. Download and install Python 3 from https://www.python.org/downloads/.
    During installation, tick **"Add python.exe to PATH"**. The "tcl/tk and IDLE" option is selected
    by default; keep it.
 2. Copy this folder anywhere on your computer.
 
-## 2. Running
+## Running
 
 - Double-click **`run.bat`**. On the first run it installs the required packages (Pillow, mss, pycairo,
   sv-ttk) itself.
 - **`create_shortcut.bat`** puts a **Snip300** shortcut on the desktop and in the Start menu; type
   "Snip300" in the Start menu search to start the program. Run it again if you move the folder.
 
-### Optional: single-file `.exe`
+### Optional: build the `.exe` yourself
 
 - Double-click **`build_exe.bat`**. When it finishes, `dist\Snip300.exe` is created.
   You can move this file anywhere or put a shortcut on the desktop; it no longer needs Python.
 - SmartScreen or an antivirus program may warn about unsigned `.exe` files.
 
-## 3. Usage
+## Usage
 
 1. Choose a **Mode**: *Rectangle* (select an area with the mouse) or *Full screen* (the monitor the
    mouse pointer is on).
@@ -135,7 +179,7 @@ over an icon to see its name.
 - The color mode is RGB. TIFF is saved uncompressed, JPG at quality 95.
 - Resizing uses classic Lanczos interpolation; no AI-based upscaling is used.
 
-## 4. Warnings and limits
+## Warnings and limits
 
 - **Enlarging adds no detail.** If the snip is narrower than the target width, the program enlarges
   it and shows an orange warning (e.g. "The image will be enlarged 1.66×…"). The file meets the
@@ -156,7 +200,7 @@ over an icon to see its name.
 - If an unexpected error occurs, the program shows an error message and writes the details to
   `%TEMP%\snip300_error.log`.
 
-## 5. Test status
+## Test status
 
 - The automated tests cover size calculation, warnings, writing 300 dpi in three formats, multiple
   monitors (including a second monitor with negative coordinates), area selection, the markup tools,
@@ -188,16 +232,16 @@ Files:
 | `snip_markup.py` | Shared markup part: toolbar and canvas |
 | `snip_icons.py` | Icons drawn by the program, tooltips |
 | `tests/` | Automated tests |
-| `assets/` | Logo: `snip300.png` (README) and `snip300.ico` (shortcut, `.exe`) |
+| `assets/` | Logo: `snip300.png` (README) and `snip300.ico` (shortcut, `.exe`); `screenshots/`: pictures in this README |
 | `LICENSE` | MIT licence text |
 
-## 6. Author
+## Author
 
 Sinem Guntepe
 
 This program was developed on Windows 11 with the assistance of Claude Code (Anthropic).
 
-## 7. Libraries and licences
+## Libraries and licences
 
 The program's code was not taken from another project.
 
@@ -219,8 +263,8 @@ are used. The logo files in `assets/` are generated from that code (`py -3 snip_
 drawn with Arial Bold, or with Pillow's own font where Arial is not available.
 
 If the `.exe` is distributed, the licence texts of the libraries above should be included with it
-(PyInstaller puts these libraries inside the `.exe`).
+(PyInstaller puts these libraries inside the `.exe`). The release zip includes them.
 
-## 8. Licence
+## Licence
 
 MIT — see [LICENSE](LICENSE).
