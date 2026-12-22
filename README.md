@@ -1,4 +1,6 @@
-# Snip300 — 300 dpi snip + 1000 dpi basic drawing
+# Snip300
+
+300 dpi snip + 1000 dpi basic drawing
 
 <p align="center"><img src="assets/snip300.png" width="160" alt="Snip300 logo"></p>
 
