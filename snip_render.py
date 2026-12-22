@@ -15,6 +15,8 @@ from PIL import Image
 
 from snip_core import save_image
 from snip_drawing import (
+    DRAWING_EXT,
+    DRAWING_PATTERNS,
     Drawing,
     Ellipse,
     Geometry,
@@ -254,16 +256,24 @@ def _save_pdf(drawing: Drawing, geom: Geometry, path: str | os.PathLike) -> None
         surface.finish()
 
 
+def save_filetypes() -> list[tuple[str, str]]:
+    """File types of the save dialogs; the editable drawing is written only when it is chosen here."""
+    return [("PNG", "*.png"), ("TIFF", "*.tif *.tiff"), ("JPEG", "*.jpg *.jpeg"), ("PDF", "*.pdf"),
+            (t("filetype.drawing"), DRAWING_PATTERNS)]
+
+
 def save_drawing(drawing: Drawing, path: str | os.PathLike) -> None:
-    """Saves PNG / TIFF / JPG (with dpi) or vector PDF by extension.
+    """Saves PNG / TIFF / JPG (with dpi), vector PDF or an editable .snip300 drawing by extension.
 
     EmptyDrawingError for an empty drawing (before a file is created); ValueError for an unknown extension.
     """
     ext = Path(path).suffix.lower()
-    if ext != ".pdf" and ext not in _RASTER_EXTS:
+    if ext not in (".pdf", DRAWING_EXT) and ext not in _RASTER_EXTS:
         raise ValueError(t("err.bad_ext", ext=ext or t("err.no_ext")))
     geom = export_geometry(drawing, measure_text)  # stops here if empty; no file is opened
     if ext == ".pdf":
         _save_pdf(drawing, geom, path)
+    elif ext == DRAWING_EXT:
+        Path(path).write_text(drawing.to_json(), encoding="utf-8")
     else:
         save_image(render_image(drawing), path, dpi=geom.dpi)

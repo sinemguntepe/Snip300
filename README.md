@@ -15,8 +15,8 @@
 
 | | |
 |---|---|
-| **Installer** | [Snip300-Setup-v1.1.0.exe](https://github.com/sinemguntepe/Snip300/releases/download/v1.1.0/Snip300-Setup-v1.1.0.exe) (18 MB) |
-| **Portable** | [Snip300-v1.1.0.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.1.0/Snip300-v1.1.0.zip) (22 MB) |
+| **Installer** | [Snip300-Setup-v1.1.1.exe](https://github.com/sinemguntepe/Snip300/releases/download/v1.1.1/Snip300-Setup-v1.1.1.exe) (18 MB) |
+| **Portable** | [Snip300-v1.1.1.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.1.1/Snip300-v1.1.1.zip) (22 MB) |
 
 The installer adds Snip300 to the Start menu and to the list of installed apps, without administrator rights.
 For the portable version, extract the zip and run `Snip300.exe`. Python is not needed for either.
@@ -62,7 +62,7 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 
 - **Exact sizes:** choose single column or full page; the pixel size, the printed size and the scale are shown before you save.
 - **Clear warnings:** the program tells you when a snip has to be enlarged to reach the width.
-- **Editable later:** marks are kept in a `.snip300` file next to the image, so you can reopen and change them.
+- **Editable later:** save as an editable `.snip300` drawing to reopen it and change the marks.
 - **One shortcut:** `Alt+S` captures the whole monitor while the program is running.
 - **Zoom:** mouse wheel, or type a percentage.
 
@@ -84,7 +84,7 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 
 - Double-click **`build_exe.bat`**. When it finishes, `dist\Snip300.exe` is created.
   You can move this file anywhere or put a shortcut on the desktop; it no longer needs Python.
-- **`build_setup.bat`** makes the installer (`dist\Snip300-Setup-v1.1.0.exe`). It also needs
+- **`build_setup.bat`** makes the installer (`dist\Snip300-Setup-v1.1.1.exe`). It also needs
   [Inno Setup 7](https://jrsoftware.org/isinfo.php).
 - SmartScreen or an antivirus program may warn about unsigned `.exe` files.
 
@@ -96,7 +96,7 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 3. Press **＋ New** (or `Ctrl+N`). The screen freezes and darkens. While a preview window is open, the
    **＋** icon at the far left of its toolbar also takes a new snip.
 4. Drag over the area with the mouse. The pixel size appears next to the selection.
-   `Esc` or right-click cancels.
+   `Esc`, a click without dragging, or a right-click cancels.
 5. In the preview window, choose the **output width**:
    - **Single column (90 mm) – 1063 px**
    - **Full page (190 mm) – 2244 px**
@@ -174,8 +174,9 @@ over an icon to see its name.
   - Blank page: PNG/TIFF/JPG at **1000 dpi** (single column 3543 px, full page 7480 px), PDF vector; the
     height is cut to the drawing (2 mm at the top and bottom). A4 (8268 × 11693 px) and A3
     (11693 × 16535 px) are saved as whole pages; an uncompressed A3 TIFF is about 580 MB.
-  - If there are marks, a `.snip300` file with the same name is written next to it. Reopen and edit it
-    with **Open** (`Ctrl+O`) in the main window.
+  - To change the marks later, save once more and choose **Editable drawing (Snip300)** as the file type in the
+    save window. Open this `.snip300` file with **Open** (`Ctrl+O`) in the main window. Other file types
+    cannot be edited again, and the program writes no extra file.
 - If you close the window or take a new snip while there are unsaved marks, the program asks
   (Save / Don't save / Cancel).
 

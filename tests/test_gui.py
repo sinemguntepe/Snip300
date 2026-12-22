@@ -93,6 +93,21 @@ def test_escape_restores_main_window(app):
     assert pump(app.root, lambda: app.root.state() == "normal")
 
 
+def test_escape_cancels_the_selection_without_the_focus(app):
+    ov = open_overlay(app)
+    ov._esc.pressed.set()  # what the system-wide listener reports
+    assert pump(app.root, lambda: app.overlay is None)
+    assert app.preview is None and app.root.state() == "normal"
+    assert not ov._esc.active  # Esc works in other programs again
+
+
+def test_click_with_a_small_hand_movement_is_cancel(app):
+    ov = open_overlay(app)
+    drag(ov, (50, 50), (54, 53))
+    assert pump(app.root, lambda: app.overlay is None)
+    assert app.preview is None
+
+
 def test_tiny_selection_is_cancel(app):
     ov = open_overlay(app)
     drag(ov, (50, 50), (51, 51))
@@ -191,7 +206,7 @@ def test_dpi_awareness_before_tk(monkeypatch):
             order.append("stop")
 
     monkeypatch.setattr(snip300, "App", FakeApp)
-    monkeypatch.setattr(snip300, "CaptureHotkey", FakeHotkey)
+    monkeypatch.setattr(snip300, "Hotkey", lambda combination: FakeHotkey())
     snip300.main()
     assert order == ["dpi", "appid", "tk", "theme", "app", "hotkey", "mainloop", "stop"]
 
@@ -298,12 +313,22 @@ def test_preview_output_without_marks_matches_old_path(app):
     assert pv.output_image().tobytes() == snip300.prepare_output(img, 1063).tobytes()
 
 
-def test_preview_save_with_marks_writes_drawing_file(app, tmp_path):
+def test_preview_save_with_marks_writes_only_the_image(app, tmp_path):
     pv = _preview(app, (300, 200))
     pv.panel.set_tool("rect")
     drag_panel(pv.panel, (20, 20), (120, 90))
     assert pv.save_to(str(tmp_path / "m.png")) is True
-    assert (tmp_path / "m.snip300").exists() and not pv.drawing.is_dirty
+    assert [p.name for p in tmp_path.iterdir()] == ["m.png"] and not pv.drawing.is_dirty
+
+
+def test_preview_saves_an_editable_drawing_when_chosen(app, tmp_path):
+    pv = _preview(app, (300, 200))
+    pv.panel.set_tool("rect")
+    drag_panel(pv.panel, (20, 20), (120, 90))
+    assert pv.save_to(str(tmp_path / "m.snip300")) is True
+    assert [p.name for p in tmp_path.iterdir()] == ["m.snip300"]
+    d = Drawing.from_json((tmp_path / "m.snip300").read_text(encoding="utf-8"))
+    assert d.mode == "image" and d.background.size == (300, 200) and d.shapes == pv.drawing.shapes
 
 
 def test_preview_save_without_marks_writes_no_drawing_file(app, tmp_path):

@@ -43,10 +43,10 @@ def test_small_text_warning(root):
     assert "6 pt" in win.warning_var.get()
 
 
-def test_save_png_writes_image_and_drawing_file(root, tmp_path):
+def test_save_png_writes_only_the_image(root, tmp_path):
     win = _with_rect(root)
     assert win.save_to(str(tmp_path / "s.png")) is True
-    assert (tmp_path / "s.png").exists() and (tmp_path / "s.snip300").exists()
+    assert [p.name for p in tmp_path.iterdir()] == ["s.png"]
     assert win.status_var.get() == "Saved: s.png"
     assert not win.drawing.is_dirty
 
@@ -70,7 +70,8 @@ def test_save_error_shows_message_and_writes_nothing(root, tmp_path, monkeypatch
 
 def test_open_round_trip(root, tmp_path):
     win = _with_rect(root)
-    win.save_to(str(tmp_path / "s.png"))
+    assert win.save_to(str(tmp_path / "s.snip300")) is True
+    assert [p.name for p in tmp_path.iterdir()] == ["s.snip300"] and not win.drawing.is_dirty
     other = make(root)
     assert other.open_from(str(tmp_path / "s.snip300")) is True
     assert other.drawing.shapes == win.drawing.shapes and other.panel.drawing is other.drawing
@@ -138,7 +139,7 @@ def test_open_asks_before_discarding_unsaved_marks(root, tmp_path, monkeypatch):
     asked = []
     monkeypatch.setattr(snip_draw.messagebox, "askyesnocancel", lambda *a, **k: asked.append(1) or None)
     src = _with_rect(root)
-    src.save_to(str(tmp_path / "s.png"))
+    src.save_to(str(tmp_path / "s.snip300"))
     win = _with_rect(root)  # unsaved mark
     before = win.drawing.shapes
     assert win.open_from(str(tmp_path / "s.snip300")) is False

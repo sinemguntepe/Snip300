@@ -5,7 +5,7 @@ from PIL import Image
 from pypdf import PdfReader
 
 from snip_drawing import Drawing, Ellipse, EmptyDrawingError, Line, Pen, Rect, Style, Text
-from snip_render import measure_text, render_image, render_view, save_drawing
+from snip_render import measure_text, render_image, render_view, save_drawing, save_filetypes
 
 
 def _png_phys(path):
@@ -164,3 +164,13 @@ def test_fill_is_in_the_pdf_too(tmp_path):
     save_drawing(d, tmp_path / "f.pdf")
     content = PdfReader(tmp_path / "f.pdf").pages[0].get_contents().get_data()
     assert b"1 0 0 rg" in content
+
+
+def test_editable_drawing_is_a_separate_choice(tmp_path):
+    d = Drawing(mode="blank")
+    d.add(Rect(10, 10, 40, 30, Style()))
+    save_drawing(d, tmp_path / "a.png")
+    assert [p.name for p in tmp_path.iterdir()] == ["a.png"]
+    save_drawing(d, tmp_path / "b.snip300")
+    assert Drawing.from_json((tmp_path / "b.snip300").read_text(encoding="utf-8")).shapes == d.shapes
+    assert "*.snip300" in dict(save_filetypes()).values()

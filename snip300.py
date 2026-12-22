@@ -28,13 +28,15 @@ from snip_core import (
     warnings_for,
 )
 from snip_draw import DrawingWindow
-from snip_drawing import DRAWING_EXT, DRAWING_PATTERNS, Drawing
+from snip_drawing import DRAWING_PATTERNS, Drawing
 from snip_i18n import fmt_decimal, get_language, in_own_language, t
 from snip_icons import Tooltip, apply_logo, icon_size, make_icon
 from snip_markup import MAX_IMAGE_ZOOM, MarkupPanel
 from snip_platform import (
+    ALT_S,
     CLIPBOARD_SUPPORTED,
-    CaptureHotkey,
+    ESC,
+    Hotkey,
     copy_image_to_clipboard,
     crop_region,
     enable_dpi_awareness,
@@ -45,7 +47,7 @@ from snip_platform import (
     set_app_user_model_id,
     window_enabled,
 )
-from snip_render import render_image, save_drawing
+from snip_render import render_image, save_drawing, save_filetypes
 from snip_theme import (
     apply_mica,
     color,
@@ -59,8 +61,8 @@ from snip_theme import (
 
 MODES: tuple[str, ...] = ("rect", "full")  # language-independent ids; the name on screen is t("mode.<id>")
 DELAYS = (0, 3, 5, 10)
-HOTKEY_POLL_MS = 50  # how often an Alt+S press is polled
-MIN_SELECTION_PX = 2  # this size or smaller counts as a click and cancels
+HOTKEY_POLL_MS = 50  # how often an Alt+S or Esc press is polled
+MIN_SELECTION_PX = 5  # this size or smaller counts as a click and cancels
 
 
 def preview_max(screen_w: int, screen_h: int) -> tuple[int, int]:
@@ -105,6 +107,23 @@ class SelectionOverlay(tk.Toplevel):
         for widget in (self, self.canvas):
             widget.bind("<Escape>", lambda e: self._finish(None))
         self.after_idle(self._grab_focus)
+        # Windows may refuse the focus to this window; Esc must cancel then too.
+        self._esc = Hotkey(ESC)
+        self._esc_job = None
+        if self._esc.active:
+            self._poll_esc()
+
+    def _poll_esc(self):
+        if self._esc.pressed.is_set():
+            self._finish(None)
+        elif not self._finished:
+            self._esc_job = self.after(HOTKEY_POLL_MS, self._poll_esc)
+
+    def destroy(self):
+        if self._esc_job is not None:
+            self.after_cancel(self._esc_job)
+        self._esc.stop()
+        super().destroy()
 
     def _grab_focus(self):
         try:
@@ -270,7 +289,7 @@ class PreviewWindow(tk.Toplevel):
 
     @in_own_language
     def save_to(self, path: str) -> bool:
-        """PNG/TIFF/JPG/PDF; with at least one mark, also a .snip300 file of the same name next to it."""
+        """Writes one file: PNG/TIFF/JPG/PDF, or an editable .snip300 drawing if that extension is chosen."""
         self.panel.finish_text()
         self.panel.apply_crop()  # save what is shown: the darkened part is cut off
         try:
@@ -278,12 +297,6 @@ class PreviewWindow(tk.Toplevel):
         except (OSError, ValueError, MemoryError, cairo.Error) as exc:
             messagebox.showerror(t("err.save_title"), str(exc), parent=self)
             return False
-        if self.drawing.shapes:
-            try:
-                Path(path).with_suffix(DRAWING_EXT).write_text(self.drawing.to_json(), encoding="utf-8")
-            except OSError as exc:
-                messagebox.showerror(t("err.save_title"), str(exc), parent=self)
-                return False
         self.drawing.mark_saved()
         PreviewWindow.last_dir = os.path.dirname(os.path.abspath(path))
         self.status_var.set(t("status.saved", name=os.path.basename(path)))
@@ -298,7 +311,7 @@ class PreviewWindow(tk.Toplevel):
             initialdir=PreviewWindow.last_dir,
             initialfile=default_filename(datetime.now()),
             defaultextension=".png",
-            filetypes=[("PNG", "*.png"), ("TIFF", "*.tif *.tiff"), ("JPEG", "*.jpg *.jpeg"), ("PDF", "*.pdf")],
+            filetypes=save_filetypes(),
         )
         if path:
             self.save_to(path)
@@ -356,7 +369,7 @@ class App:
         self.monitors = monitors
         self.overlay: SelectionOverlay | None = None
         self.preview: PreviewWindow | None = None
-        self.hotkey: CaptureHotkey | None = None
+        self.hotkey: Hotkey | None = None
         self._capture_job = None  # pending capture (no second capture while the delay is counting)
 
         root.resizable(False, False)
@@ -491,7 +504,7 @@ class App:
             parent=self.root,
         )
 
-    def start_hotkey(self, hotkey: CaptureHotkey) -> None:
+    def start_hotkey(self, hotkey: Hotkey) -> None:
         """Binds Alt+S to full screen capture; if the shortcut is not available the hint does not mention it."""
         self.hotkey = hotkey
         if hotkey.active:
@@ -560,7 +573,7 @@ def main() -> None:
     root = tk.Tk()
     set_theme(root, load_mode())  # without sv-ttk: the standard look
     app = App(root)
-    hotkey = CaptureHotkey()
+    hotkey = Hotkey(ALT_S)
     app.start_hotkey(hotkey)
     try:
         root.mainloop()

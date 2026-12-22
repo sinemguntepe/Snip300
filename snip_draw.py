@@ -14,11 +14,11 @@ from tkinter import filedialog, messagebox, ttk
 import cairo
 
 from snip_core import default_filename, print_size_cm
-from snip_drawing import DRAWING_EXT, DRAWING_PATTERNS, Drawing, EmptyDrawingError, Text, export_geometry
+from snip_drawing import DRAWING_PATTERNS, Drawing, EmptyDrawingError, Text, export_geometry
 from snip_i18n import fmt_decimal, get_language, in_own_language, t
 from snip_markup import MarkupPanel
 from snip_platform import CLIPBOARD_SUPPORTED, copy_image_to_clipboard
-from snip_render import measure_text, render_image, save_drawing
+from snip_render import measure_text, render_image, save_drawing, save_filetypes
 from snip_theme import color, dark_title_bar
 
 MIN_TEXT_PT = 7  # printed text below this size gives a warning
@@ -91,7 +91,7 @@ class DrawingWindow(tk.Toplevel):
 
     @in_own_language
     def save_to(self, path: str) -> bool:
-        """Writes the image file (PNG/TIFF/JPG/PDF) and a .snip300 drawing file of the same name next to it."""
+        """Writes one file: PNG/TIFF/JPG/PDF, or an editable .snip300 drawing if that extension is chosen."""
         self.panel.finish_text()
         try:
             save_drawing(self.drawing, path)
@@ -99,11 +99,6 @@ class DrawingWindow(tk.Toplevel):
             self.status_var.set(t("draw.empty"))
             return False
         except (OSError, ValueError, MemoryError, cairo.Error) as exc:
-            messagebox.showerror(t("err.save_title"), str(exc), parent=self)
-            return False
-        try:
-            Path(path).with_suffix(DRAWING_EXT).write_text(self.drawing.to_json(), encoding="utf-8")
-        except OSError as exc:
             messagebox.showerror(t("err.save_title"), str(exc), parent=self)
             return False
         self.drawing.mark_saved()
@@ -123,7 +118,7 @@ class DrawingWindow(tk.Toplevel):
             initialdir=DrawingWindow.last_dir,
             initialfile=default_filename(datetime.now()),
             defaultextension=".png",
-            filetypes=[("PNG", "*.png"), ("TIFF", "*.tif *.tiff"), ("JPEG", "*.jpg *.jpeg"), ("PDF", "*.pdf")],
+            filetypes=save_filetypes(),
         )
         if path:
             self.save_to(path)

@@ -55,18 +55,23 @@ def set_app_user_model_id(app_id: str) -> bool:
     return True
 
 
-class CaptureHotkey:
-    """Listens for Alt+S system-wide while the program is running (Windows RegisterHotKey).
+ALT_S = (0x0001, 0x53)  # MOD_ALT, virtual-key code of S
+ESC = (0, 0x1B)  # VK_ESCAPE
 
-    Source: Microsoft Learn, RegisterHotKey / WM_HOTKEY; MOD_ALT = 0x0001, MOD_NOREPEAT = 0x4000;
-    the virtual-key code of S is 0x53. PrtScn is not used: Windows opens its own snipping tool with it.
+
+class Hotkey:
+    """Listens for one key combination system-wide, whichever window has the focus (Windows RegisterHotKey).
+
+    Source: Microsoft Learn, RegisterHotKey / WM_HOTKEY; MOD_NOREPEAT = 0x4000.
+    PrtScn is not used for capturing: Windows opens its own snipping tool with it.
     The registration belongs to the thread that receives the messages; Tk swallows this message in its own
     loop, so a separate thread listens. Tk is never touched from that thread: a press sets the `pressed`
     event and the window polls it. Only this shortcut is reported, no other key is seen. If another program
     already has the shortcut, `active` stays False.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, combination: tuple[int, int]) -> None:
+        self._combination = combination  # (modifiers, virtual-key code)
         self.pressed = threading.Event()
         self.active = False
         self._thread_id = 0
@@ -82,7 +87,8 @@ class CaptureHotkey:
 
         user32 = ctypes.WinDLL("user32", use_last_error=True)
         self._thread_id = ctypes.WinDLL("kernel32").GetCurrentThreadId()
-        self.active = bool(user32.RegisterHotKey(None, 1, 0x4001, 0x53))
+        modifiers, key = self._combination
+        self.active = bool(user32.RegisterHotKey(None, 1, 0x4000 | modifiers, key))
         self._ready.set()
         if not self.active:
             return
@@ -94,7 +100,7 @@ class CaptureHotkey:
         self.active = False
 
     def stop(self) -> None:
-        """Releases the shortcut; Alt+S works in other programs again."""
+        """Releases the shortcut; it works in other programs again."""
         if self.active:
             import ctypes
 
