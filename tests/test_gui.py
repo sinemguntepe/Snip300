@@ -191,7 +191,7 @@ def test_dpi_awareness_before_tk(monkeypatch):
             order.append("stop")
 
     monkeypatch.setattr(snip300, "App", FakeApp)
-    monkeypatch.setattr(snip300, "PrintScreenHotkey", FakeHotkey)
+    monkeypatch.setattr(snip300, "CaptureHotkey", FakeHotkey)
     snip300.main()
     assert order == ["dpi", "appid", "tk", "theme", "app", "hotkey", "mainloop", "stop"]
 
@@ -489,7 +489,43 @@ def test_keys_in_the_zoom_box_do_not_reach_the_drawing(app):
     assert str(pv.tk.call("focus")) != str(entry)
 
 
-# --- PrtScn: full screen ----------------------------------------------------------------------------
+# --- Esc closes the preview --------------------------------------------------------------------------
+
+
+def open_preview(app):
+    app.root.withdraw()
+    app._open_preview(Image.new("RGB", (400, 300), "white"))
+    app.root.update()
+    return app.preview
+
+
+def test_escape_closes_the_preview_and_shows_the_main_window(app):
+    key(open_preview(app), "<Escape>")
+    assert app.preview is None and app.root.state() == "normal"
+
+
+@pytest.mark.parametrize("answer, closed", [(None, False), (False, True)])
+def test_escape_asks_when_there_are_unsaved_marks(app, monkeypatch, answer, closed):
+    asked = []
+    monkeypatch.setattr(snip300.messagebox, "askyesnocancel", lambda *a, **k: asked.append(1) or answer)
+    pv = open_preview(app)
+    pv.drawing.add(Rect(10, 10, 60, 60, Style()))
+    key(pv, "<Escape>")
+    assert asked == [1] and (app.preview is None) == closed
+
+
+def test_first_escape_cancels_the_crop_and_the_second_closes(app):
+    pv = open_preview(app)
+    pv.panel.set_tool("crop")
+    drag_panel(pv.panel, (60, 60), (200, 200))
+    assert pv.panel.pending_crop is not None
+    key(pv, "<Escape>")
+    assert app.preview is pv and pv.panel.pending_crop is None
+    key(pv, "<Escape>")
+    assert app.preview is None
+
+
+# --- Alt+S: full screen -----------------------------------------------------------------------------
 
 
 class FakeHotkey:
@@ -500,21 +536,21 @@ class FakeHotkey:
         self.active = active
 
 
-def test_print_screen_captures_full_screen_whatever_the_mode(app):
+def test_hotkey_captures_full_screen_whatever_the_mode(app):
     app.set_mode("rect")
     app.delay_var.set(10)
     hotkey = FakeHotkey()
     app.start_hotkey(hotkey)
-    assert "PrtScn" in app._hint_label.cget("text")
+    assert "Alt+S" in app._hint_label.cget("text")
     hotkey.pressed.set()
     assert pump(app.root, lambda: app.preview is not None)
     assert app.preview.drawing.background.size == (640, 480)  # fake monitor
     assert app.overlay is None and not hotkey.pressed.is_set()
 
 
-def test_unavailable_print_screen_is_not_advertised(app):
+def test_unavailable_hotkey_is_not_advertised(app):
     app.start_hotkey(FakeHotkey(active=False))
-    assert "PrtScn" not in app._hint_label.cget("text")
+    assert "Alt+S" not in app._hint_label.cget("text")
 
 
 def test_second_press_while_waiting_does_not_start_another_capture(app):

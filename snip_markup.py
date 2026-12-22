@@ -114,6 +114,7 @@ class MarkupPanel(ttk.Frame):
         self._text_pos: tuple[float, float] | None = None
         self._editing_index: int | None = None
         self._drag: dict | None = None
+        self.on_escape: Callable[[], object] | None = None  # Esc with nothing to cancel (preview: closes it)
         self._photo = None
         self._images: dict[str, ImageTk.PhotoImage] = {}
         self._redraw_job = None
@@ -147,7 +148,7 @@ class MarkupPanel(ttk.Frame):
                             ("<Control-e>", self.fit_view), ("<Control-E>", self.fit_view)):
             top.bind(seq, self._key(action), add="+")
         top.bind("<Return>", self._key(self.apply_crop), add="+")
-        top.bind("<Escape>", self._key(self.cancel_crop), add="+")
+        top.bind("<Escape>", self._key(self._escape), add="+")
         self._update_tool_controls()
 
     # --- layout -------------------------------------------------------------------------------------
@@ -1103,6 +1104,13 @@ class MarkupPanel(ttk.Frame):
         self.selected = None
         self._update_tool_controls()
         self._changed()
+
+    def _escape(self) -> None:
+        """Esc: cancels a crop or a drag in progress; otherwise the window decides."""
+        if self.pending_crop is not None or self._drag is not None or self.on_escape is None:
+            self.cancel_crop()
+        else:
+            self.on_escape()
 
     def cancel_crop(self) -> None:
         """Esc / ✗: drops the pending crop."""

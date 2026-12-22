@@ -55,14 +55,15 @@ def set_app_user_model_id(app_id: str) -> bool:
     return True
 
 
-class PrintScreenHotkey:
-    """Listens for the PrtScn key system-wide while the program is running (Windows RegisterHotKey).
+class CaptureHotkey:
+    """Listens for Alt+S system-wide while the program is running (Windows RegisterHotKey).
 
-    Source: Microsoft Learn, RegisterHotKey / WM_HOTKEY; MOD_NOREPEAT = 0x4000, VK_SNAPSHOT = 0x2C.
+    Source: Microsoft Learn, RegisterHotKey / WM_HOTKEY; MOD_ALT = 0x0001, MOD_NOREPEAT = 0x4000;
+    the virtual-key code of S is 0x53. PrtScn is not used: Windows opens its own snipping tool with it.
     The registration belongs to the thread that receives the messages; Tk swallows this message in its own
     loop, so a separate thread listens. Tk is never touched from that thread: a press sets the `pressed`
-    event and the window polls it. Only this key is reported, no other key is seen. If another program
-    already has the key, `active` stays False.
+    event and the window polls it. Only this shortcut is reported, no other key is seen. If another program
+    already has the shortcut, `active` stays False.
     """
 
     def __init__(self) -> None:
@@ -71,7 +72,7 @@ class PrintScreenHotkey:
         self._thread_id = 0
         self._ready = threading.Event()
         if sys.platform == "win32":
-            self._thread = threading.Thread(target=self._listen, name="PrtScn", daemon=True)
+            self._thread = threading.Thread(target=self._listen, name="Hotkey", daemon=True)
             self._thread.start()
             self._ready.wait(2)
 
@@ -81,7 +82,7 @@ class PrintScreenHotkey:
 
         user32 = ctypes.WinDLL("user32", use_last_error=True)
         self._thread_id = ctypes.WinDLL("kernel32").GetCurrentThreadId()
-        self.active = bool(user32.RegisterHotKey(None, 1, 0x4000, 0x2C))
+        self.active = bool(user32.RegisterHotKey(None, 1, 0x4001, 0x53))
         self._ready.set()
         if not self.active:
             return
@@ -93,7 +94,7 @@ class PrintScreenHotkey:
         self.active = False
 
     def stop(self) -> None:
-        """Releases the key; PrtScn goes back to the system."""
+        """Releases the shortcut; Alt+S works in other programs again."""
         if self.active:
             import ctypes
 

@@ -13,16 +13,20 @@
 
 ## Download
 
-**[Snip300-v1.0.0.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.0.0/Snip300-v1.0.0.zip)** (22 MB)
+| | |
+|---|---|
+| **Installer** | [Snip300-Setup-v1.1.0.exe](https://github.com/sinemguntepe/Snip300/releases/download/v1.1.0/Snip300-Setup-v1.1.0.exe) (18 MB) |
+| **Portable** | [Snip300-v1.1.0.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.1.0/Snip300-v1.1.0.zip) (22 MB) |
 
-Extract the zip and run `Snip300.exe`. Python is not needed.
+The installer adds Snip300 to the Start menu and to the list of installed apps, without administrator rights.
+For the portable version, extract the zip and run `Snip300.exe`. Python is not needed for either.
 
 [All releases](https://github.com/sinemguntepe/Snip300/releases) · [Run with Python](#installation-with-python) · [Usage](#usage)
 
 </div>
 
 > [!NOTE]
-> `Snip300.exe` is not digitally signed, so SmartScreen or an antivirus program may show a warning.
+> The program and its installer are not digitally signed, so SmartScreen or an antivirus program may show a warning.
 
 <table align="center">
 <tr>
@@ -59,7 +63,7 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 - **Exact sizes:** choose single column or full page; the pixel size, the printed size and the scale are shown before you save.
 - **Clear warnings:** the program tells you when a snip has to be enlarged to reach the width.
 - **Editable later:** marks are kept in a `.snip300` file next to the image, so you can reopen and change them.
-- **One key:** `PrtScn` captures the whole monitor while the program is running.
+- **One shortcut:** `Alt+S` captures the whole monitor while the program is running.
 - **Zoom:** mouse wheel, or type a percentage.
 
 ## Installation with Python
@@ -80,6 +84,8 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 
 - Double-click **`build_exe.bat`**. When it finishes, `dist\Snip300.exe` is created.
   You can move this file anywhere or put a shortcut on the desktop; it no longer needs Python.
+- **`build_setup.bat`** makes the installer (`dist\Snip300-Setup-v1.1.0.exe`). It also needs
+  [Inno Setup 7](https://jrsoftware.org/isinfo.php).
 - SmartScreen or an antivirus program may warn about unsigned `.exe` files.
 
 ## Usage
@@ -106,10 +112,12 @@ the current pixel sizes follow them; new sizes may be added in later versions.
    screen pixel (from 25% of the fitted size up to 1600%). You can also click the percentage, type a value (e.g. 100)
    and press **Enter**. **`Ctrl+E`** fits the snip to the window again. When zoomed in, drag with the **middle mouse button** (wheel) to
    move the picture. Zooming changes only the view, not the saved file.
-10. **Full screen with one key:** while the program is running, **`PrtScn`** captures the monitor the
+10. **Full screen with one shortcut:** while the program is running, **`Alt+S`** captures the monitor the
     mouse pointer is on, also when you are working in another program. It ignores the Mode and Delay
-    settings. If another program already uses the key, `PrtScn` is not taken over and the main window
-    does not mention it.
+    settings. Other programs do not receive `Alt+S` while Snip300 is running. If another program already
+    uses the shortcut system-wide, it is not taken over and the main window does not mention it.
+11. **Close the preview:** **`Esc`** closes the preview window and returns to the main window. If there are
+    unsaved marks, the program asks first. If a crop is waiting, the first `Esc` cancels only the crop.
 
 ### Appearance
 
@@ -223,7 +231,7 @@ Files:
 |---|---|
 | `snip300.py` | User interface (main window, selection screen, preview) |
 | `snip_core.py` | Size calculation, warnings, saving at 300 dpi |
-| `snip_platform.py` | Screen capture, monitors, DPI awareness, clipboard, `PrtScn` key |
+| `snip_platform.py` | Screen capture, monitors, DPI awareness, clipboard, `Alt+S` shortcut |
 | `snip_i18n.py` | Text table (English) and decimal format |
 | `snip_theme.py` | Dark and light mode, Mica background, title bars |
 | `snip_drawing.py` | Drawing model: shapes, undo/redo, output size, `.snip300` format |
@@ -232,6 +240,7 @@ Files:
 | `snip_markup.py` | Shared markup part: toolbar and canvas |
 | `snip_icons.py` | Icons drawn by the program, tooltips |
 | `tests/` | Automated tests |
+| `installer/` | Recipe of the installer and the licence texts shipped with it |
 | `assets/` | Logo: `snip300.png` (README) and `snip300.ico` (shortcut, `.exe`); `screenshots/`: pictures in this README |
 | `LICENSE` | MIT licence text |
 
@@ -254,6 +263,7 @@ Libraries used and their licences:
 | mss | Screen capture | MIT |
 | pycairo (cairo) | File and screen rendering, PDF | LGPL-2.1 or MPL-1.1 |
 | sv-ttk (Sun Valley ttk theme) | Dark and light theme | MIT |
+| Inno Setup | Building the installer only | Inno Setup License |
 | PyInstaller | Building the `.exe` only | GPLv2 or later, with a special exception for the programs it builds |
 | pytest | Tests only | MIT |
 | pypdf | Tests only (PDF checks) | BSD-3-Clause |
@@ -263,7 +273,7 @@ are used. The logo files in `assets/` are generated from that code (`py -3 snip_
 drawn with Arial Bold, or with Pillow's own font where Arial is not available.
 
 If the `.exe` is distributed, the licence texts of the libraries above should be included with it
-(PyInstaller puts these libraries inside the `.exe`). The release zip includes them.
+(PyInstaller puts these libraries inside the `.exe`). The installer and the release zip include them.
 
 ## Licence
 

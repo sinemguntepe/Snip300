@@ -26,7 +26,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "main.mode": "Mode:",
         "main.delay": "Delay (s):",
         "main.hint": "Drag to select an area · Esc or right-click: cancel",
-        "main.hint_hotkey": "PrtScn: full screen, also from other programs",
+        "main.hint_hotkey": "Alt+S: full screen, also from other programs",
         "mode.rect": "Rectangle",
         "mode.full": "Full screen",
         "preset.single": "Single column (90 mm)",

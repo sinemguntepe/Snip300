@@ -1,0 +1,25 @@
+Snip300 - third-party software in Snip300
+
+Snip300 itself is under the MIT licence (LICENSE.txt).
+Source code and build script: https://github.com/sinemguntepe/Snip300
+
+The program contains the libraries below. Their licence texts are in the "licenses" folder.
+
+Library                      Licence                         File
+Python 3.14.7, Tcl/Tk 9      PSF License; Tcl/Tk licence     Python-TclTk.txt
+Pillow 13.0.0                MIT-CMU (and bundled parts,     Pillow.txt
+                             including libpng, FreeType)
+mss 10.2.0                   MIT                             mss.txt
+pycairo 1.29.2, cairo 1.18.6 LGPL-2.1 or MPL-1.1             pycairo-cairo-LGPL-2.1.txt, pycairo-cairo-MPL-1.1.txt
+pixman (inside cairo)        MIT                             pixman.txt
+sv-ttk 2.6.1                 MIT                             sv-ttk.txt
+OpenSSL 3                    Apache-2.0                      OpenSSL.txt
+zlib                         zlib licence                    zlib.txt
+Expat                        MIT                             expat.txt
+XZ Utils (liblzma)           0BSD                            xz.txt, xz-0BSD.txt
+PyInstaller 6.22.3           GPL-2.0 or later, with the      PyInstaller.txt
+                             bootloader exception
+
+Source code of the LGPL / MPL libraries (used unmodified):
+pycairo  https://github.com/pygobject/pycairo
+cairo    https://www.cairographics.org/releases/

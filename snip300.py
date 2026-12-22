@@ -34,7 +34,7 @@ from snip_icons import Tooltip, apply_logo, icon_size, make_icon
 from snip_markup import MAX_IMAGE_ZOOM, MarkupPanel
 from snip_platform import (
     CLIPBOARD_SUPPORTED,
-    PrintScreenHotkey,
+    CaptureHotkey,
     copy_image_to_clipboard,
     crop_region,
     enable_dpi_awareness,
@@ -59,7 +59,7 @@ from snip_theme import (
 
 MODES: tuple[str, ...] = ("rect", "full")  # language-independent ids; the name on screen is t("mode.<id>")
 DELAYS = (0, 3, 5, 10)
-HOTKEY_POLL_MS = 50  # how often a PrtScn press is polled
+HOTKEY_POLL_MS = 50  # how often an Alt+S press is polled
 MIN_SELECTION_PX = 2  # this size or smaller counts as a click and cancels
 
 
@@ -219,6 +219,7 @@ class PreviewWindow(tk.Toplevel):
             for seq in (f"<Control-{letter}>", f"<Control-{letter.upper()}>"):
                 self.bind(seq, self.panel._key(fn))  # while the text box is open the shortcut goes to the text
 
+        self.panel.on_escape = self.close
         self.preset_var.trace_add("write", lambda *a: self._on_preset_change())
         self._refresh()
         self.panel.settle_icons()
@@ -355,7 +356,7 @@ class App:
         self.monitors = monitors
         self.overlay: SelectionOverlay | None = None
         self.preview: PreviewWindow | None = None
-        self.hotkey: PrintScreenHotkey | None = None
+        self.hotkey: CaptureHotkey | None = None
         self._capture_job = None  # pending capture (no second capture while the delay is counting)
 
         root.resizable(False, False)
@@ -490,8 +491,8 @@ class App:
             parent=self.root,
         )
 
-    def start_hotkey(self, hotkey: PrintScreenHotkey) -> None:
-        """Binds PrtScn to full screen capture; if the key is not available the hint does not mention it."""
+    def start_hotkey(self, hotkey: CaptureHotkey) -> None:
+        """Binds Alt+S to full screen capture; if the shortcut is not available the hint does not mention it."""
         self.hotkey = hotkey
         if hotkey.active:
             self._hint_label.configure(text=f"{t('main.hint')}\n{t('main.hint_hotkey')}")
@@ -504,7 +505,7 @@ class App:
             self.capture_full_screen()
 
     def capture_full_screen(self) -> None:
-        """PrtScn: captures the monitor under the mouse pointer, whatever mode and delay are selected."""
+        """Alt+S: captures the monitor under the mouse pointer, whatever mode and delay are selected."""
         windows = [w for w in (self.root, self.preview) if w is not None]
         if all(window_enabled(int(w.wm_frame(), 16)) for w in windows):  # no capture while a dialog is open
             self.new_capture(mode="full", delay_s=0)
@@ -559,7 +560,7 @@ def main() -> None:
     root = tk.Tk()
     set_theme(root, load_mode())  # without sv-ttk: the standard look
     app = App(root)
-    hotkey = PrintScreenHotkey()
+    hotkey = CaptureHotkey()
     app.start_hotkey(hotkey)
     try:
         root.mainloop()
