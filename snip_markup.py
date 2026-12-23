@@ -146,6 +146,7 @@ class MarkupPanel(ttk.Frame):
         top.bind("<Configure>", self._on_top_configure, add="+")
         for seq, action in (("<Control-z>", self.undo), ("<Control-Z>", self.undo), ("<Control-y>", self.redo),
                             ("<Control-Y>", self.redo), ("<Delete>", self.delete_selected),
+                            ("<BackSpace>", self.delete_selected),
                             ("<Prior>", lambda: self.reorder_selected(front=True)),
                             ("<Next>", lambda: self.reorder_selected(front=False)),
                             ("<Control-e>", self.fit_view), ("<Control-E>", self.fit_view)):
@@ -284,6 +285,8 @@ class MarkupPanel(ttk.Frame):
                          command=lambda: self.reorder_selected(front=True))
         menu.add_command(label=t("order.back"), accelerator="Page Down",
                          command=lambda: self.reorder_selected(front=False))
+        menu.add_separator()
+        menu.add_command(label=t("btn.delete"), accelerator="Delete", command=lambda: self.delete_selected())
         self._menus.append(menu)
         for menu in self._menus:
             style_menu(menu)
@@ -875,7 +878,7 @@ class MarkupPanel(ttk.Frame):
             self._changed()
 
     def _open_shape_menu(self, event) -> None:
-        """Right-click: opens the bring to front / send to back menu for the shape under the pointer.
+        """Right-click: opens the menu (bring to front, send to back, delete) for the shape under the pointer.
 
         The shape becomes selected; if it is one of several selected shapes, the menu applies to all of them.
         """
@@ -1015,10 +1018,17 @@ class MarkupPanel(ttk.Frame):
         boxes = [self._bbox(shape) for shape in self.drawing.shapes]
         return [i for i, k in enumerate(boxes) if x0 <= k[0] and y0 <= k[1] and k[2] <= x1 and k[3] <= y1]
 
+    def _away(self, event, d: dict) -> bool:
+        """Whether the pointer is so far from the press that this is a drag, not a click."""
+        px, py = d["pixel"]
+        return abs(event.x - px) >= MIN_DRAG_PX or abs(event.y - py) >= MIN_DRAG_PX
+
     def _motion(self, event) -> None:
         d = self._drag
         if d is None:
             return
+        if self._away(event, d):
+            d["left_spot"] = True
         if "turn" in d or "move" in d:
             x, y = self._units(event)
             dx, dy = x - d["start"][0], y - d["start"][1]
@@ -1078,8 +1088,7 @@ class MarkupPanel(ttk.Frame):
         if d is None:
             return
         tool = d["tool"]
-        px0, py0 = d["pixel"]
-        dragged = abs(event.x - px0) >= MIN_DRAG_PX or abs(event.y - py0) >= MIN_DRAG_PX
+        dragged = self._away(event, d)
         if "turn" in d or "move" in d or tool == "select":
             self._release_selection(event, d, dragged)
             return
@@ -1091,7 +1100,7 @@ class MarkupPanel(ttk.Frame):
                 self._deselect()
                 self._changed()
             return
-        if tool in MARK_TOOLS and not dragged and len(d["points"]) <= 2:
+        if tool in MARK_TOOLS and not dragged and "left_spot" not in d:
             i = self._clicked_shape(tool, *d["start"])  # a click without dragging selects the shape under it
             if i is not None:
                 self._select((i,))

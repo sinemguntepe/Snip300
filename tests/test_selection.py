@@ -55,6 +55,29 @@ def test_quick_second_press_at_the_same_place_draws(root):
     assert len(win.drawing.shapes) == 4 and len(win.drawing.shapes[3].points) >= 2
 
 
+def _shaky_click(win, x, y, path):
+    """A click during which the mouse moves along `path` (pixel offsets) and comes back."""
+    c, (px, py) = win.panel.canvas, _px(win, x, y)
+    c.event_generate("<ButtonPress-1>", x=px, y=py)
+    for dx, dy in (*path, (0, 0)):
+        c.event_generate("<B1-Motion>", x=px + dx, y=py + dy, state=0x0100)
+    c.event_generate("<ButtonRelease-1>", x=px, y=py, state=0x0100)
+    win.update()
+
+
+@pytest.mark.parametrize("tool", ["pen", "highlighter", "line"])
+def test_click_with_a_shaky_hand_still_selects(root, tool):
+    win = _line_and_text(root, tool)
+    _shaky_click(win, 25, 20, [(0, 0), (1, 0), (1, 1)])
+    assert win.panel.selected == 0 and len(win.drawing.shapes) == 2
+
+
+def test_small_loop_drawn_on_a_line_is_not_a_click(root):
+    win = _line_and_text(root, "pen")
+    _shaky_click(win, 25, 20, [(8, 0), (8, 8), (0, 8)])
+    assert win.panel.selection == () and len(win.drawing.shapes) == 3
+
+
 def test_double_click_leaves_one_dot(root):
     win = _line_and_text(root, "pen")
     click(win.panel, *_px(win, 60, 40))
@@ -135,6 +158,34 @@ def test_framed_shapes_are_deleted_in_one_undo_step(root):
     assert [type(s) for s in win.drawing.shapes] == [Rect] and win.panel.selection == ()
     win.panel.undo()
     assert len(win.drawing.shapes) == 3
+
+
+@pytest.mark.parametrize("sequence", ["<Delete>", "<BackSpace>"])
+def test_delete_keys_after_a_click(root, sequence):
+    win = _line_and_text(root, "select")
+    click(win.panel, *_px(win, 25, 20))
+    key(win, sequence)
+    assert [type(s) for s in win.drawing.shapes] == [Text]
+
+
+def test_backspace_in_the_text_box_deletes_no_shape(root):
+    win = _line_and_text(root, "text")
+    win.panel.edit_text_at(*_px(win, 53, 12))
+    editor = win.panel._text_editor
+    editor.focus_force()
+    win.update()
+    editor.event_generate("<BackSpace>")
+    win.panel.finish_text()
+    assert len(win.drawing.shapes) == 2 and win.drawing.shapes[1].text == "labe"
+
+
+def test_right_click_menu_deletes_all_framed_shapes(root, monkeypatch):
+    win = _three(root)
+    assert _right_click(win, 20, 10, monkeypatch)
+    menu = win.panel._shape_menu
+    assert menu.entrycget("end", "label") == "Delete"
+    menu.invoke("end")
+    assert [type(s) for s in win.drawing.shapes] == [Rect]
 
 
 def test_color_applies_to_all_framed_shapes(root):

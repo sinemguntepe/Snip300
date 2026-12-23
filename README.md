@@ -15,8 +15,8 @@
 
 | | |
 |---|---|
-| **Installer** | [Snip300-Setup-v1.3.0.exe](https://github.com/sinemguntepe/Snip300/releases/download/v1.3.0/Snip300-Setup-v1.3.0.exe) (21 MB) |
-| **Portable** | [Snip300-v1.3.0.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.3.0/Snip300-v1.3.0.zip) (26 MB) |
+| **Installer** | [Snip300-Setup-v1.3.1.exe](https://github.com/sinemguntepe/Snip300/releases/download/v1.3.1/Snip300-Setup-v1.3.1.exe) (21 MB) |
+| **Portable** | [Snip300-v1.3.1.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.3.1/Snip300-v1.3.1.zip) (26 MB) |
 
 The installer adds Snip300 to the Start menu and to the list of installed apps, without administrator rights.
 For the portable version, extract the zip and run `Snip300.exe`. Python is not needed for either.
@@ -85,7 +85,7 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 
 - Double-click **`build_exe.bat`**. When it finishes, `dist\Snip300.exe` is created.
   You can move this file anywhere or put a shortcut on the desktop; it no longer needs Python.
-- **`build_setup.bat`** makes the installer (`dist\Snip300-Setup-v1.3.0.exe`). It also needs
+- **`build_setup.bat`** makes the installer (`dist\Snip300-Setup-v1.3.1.exe`). It also needs
   [Inno Setup 7](https://jrsoftware.org/isinfo.php).
 - SmartScreen or an antivirus program may warn about unsigned `.exe` files.
 
@@ -159,7 +159,7 @@ over an icon to see its name.
   the new text.
 - **Editing:** click a shape to select it. This also works while a drawing tool is active: a click on a shape selects
   it, and the tool stays active, so the next drag draws again. Drag a selected shape by its line (a text anywhere) to
-  move it, press `Delete` to delete it. The color, width, line style, fill or font of the selected shape can be
+  move it, press `Delete` or `Backspace` (or right-click it and choose **Delete**) to delete it. The color, width, line style, fill or font of the selected shape can be
   changed from the toolbar. With the Select tool, a click anywhere inside a rectangle or an ellipse selects it too.
 - **Selecting several shapes:** with the Select tool, hold the left mouse button and drag a frame around them; the
   shapes completely inside the frame are selected. They can be moved, deleted, restyled or reordered together, and one
