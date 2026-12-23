@@ -262,3 +262,17 @@ def test_reorder_in_place_leaves_no_undo_step():
     assert d.reorder(0, front=True) == 0 and d.reorder(0, front=False) == 0
     d.undo()
     assert d.shapes == ()  # one step: adding
+
+
+def test_reorder_many_keeps_the_order_and_is_one_undo_step():
+    d = Drawing("blank")
+    shapes = [Rect(i, 0, i + 1, 1, Style()) for i in range(4)]
+    for s in shapes:
+        d.add(s)
+    assert d.reorder_many((2, 0), True) == (2, 3)
+    assert d.shapes == (shapes[1], shapes[3], shapes[0], shapes[2])
+    d.undo()
+    assert d.shapes == tuple(shapes)
+    assert d.reorder_many((0, 1), False) == (0, 1)  # already at the back: no undo step
+    d.undo()
+    assert len(d.shapes) == 3

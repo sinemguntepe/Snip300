@@ -284,7 +284,7 @@ def test_clicking_a_shape_with_a_drawing_tool_selects_it(root, tool):
     win.panel.set_tool(tool)
     target = 1 if tool == "text" else 0
     click(win.panel, *(_px(win, 53, 12) if target else _px(win, 10, 20)))
-    assert win.panel.selected == target and win.panel.tool_var.get() == "select"
+    assert win.panel.selected == target and win.panel.tool_var.get() == tool
     assert len(win.drawing.shapes) == 2
 
 
@@ -495,7 +495,7 @@ def test_right_click_sends_a_covering_box_to_the_back(root, monkeypatch):
     win.panel.set_tool("pen")
     assert _right_click(win, 22, 17, monkeypatch)
     menu = win.panel._shape_menu
-    assert win.panel.selected == 1 and win.panel.tool_var.get() == "select"
+    assert win.panel.selected == 1 and win.panel.tool_var.get() == "pen"
     assert (menu.entrycget(0, "state"), menu.entrycget(1, "state")) == ("disabled", "normal")
     menu.invoke(1)
     assert win.drawing.shapes == (box, text) and win.panel.selected == 0
@@ -512,7 +512,7 @@ def test_right_click_on_the_empty_page_opens_nothing(root, monkeypatch):
 def test_page_up_and_page_down_keys(root):
     win = _covered_text(root)
     text, box = win.drawing.shapes
-    win.panel._select_shape(1)
+    win.panel._select((1,))
     key(win, "<Next>")
     assert win.drawing.shapes == (box, text) and win.panel.selected == 0
     key(win, "<Prior>")

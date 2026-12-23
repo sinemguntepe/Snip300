@@ -58,7 +58,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "draw.title": "drawing",
         "btn.draw": "Draw",
         "btn.annotate": "Draw on it",
-        "tool.select": "Select  (right-click a shape: bring to front / send to back)",
+        "tool.select": "Select  (drag a frame around several shapes · right-click a shape: bring to front / send to back)",
         "order.front": "Bring to front",
         "order.back": "Send to back",
         "tool.pen": "Pen",

@@ -65,6 +65,7 @@ MAX_ICON_SCALE = 1.35  # icons grow at most this much in a large window
 BLANK_BOTTOM_MARGIN_MM = 10.0  # scrolling space kept below the drawing on a blank page (design choice)
 SELECTION = "#1f6fd1"
 STROKE_TOOLS = ("pen", "line", "arrow", "rect", "ellipse")
+MARK_TOOLS = STROKE_TOOLS + ("highlighter", "text")
 FILLS = (None, *PALETTE)  # fill menu; None: no fill
 
 # An action: (icon name, tooltip text key, callback), e.g. ("save", "btn.save", window.save_dialog)
@@ -108,7 +109,8 @@ class MarkupPanel(ttk.Frame):
         self.text_size_var = tk.IntVar(value=8)
         self.angle_var = tk.IntVar(value=0)
         self.page_var = tk.StringVar(value=drawing.preset)
-        self.selected: int | None = None
+        self.selection: tuple[int, ...] = ()  # indexes of the selected shapes
+        self._own_style: dict | None = None  # style of the drawing tool while it shows that of a selected shape
         self._text_editor: tk.Text | None = None
         self._text_window = None
         self._text_pos: tuple[float, float] | None = None
@@ -119,7 +121,7 @@ class MarkupPanel(ttk.Frame):
         self._images: dict[str, ImageTk.PhotoImage] = {}
         self._redraw_job = None
         self._syncing = False
-        self._shape_preview: tuple[int, object] | None = None  # (index, shape) while moving / turning
+        self._shape_preview: dict[int, object] = {}  # index → shape while moving / turning
         self._idle_job = None  # while dragging, redraws are done once when idle
         self.pending_crop: tuple[int, int, int, int] | None = None  # source pixels: (x0, y0, x1, y1)
         self._icon_widgets: list[tuple[tk.Widget, str, str]] = []  # (button, icon name, image key)
@@ -135,9 +137,10 @@ class MarkupPanel(ttk.Frame):
         with use_language(self._lang):
             self._build_toolbar(actions, lead_actions)
         self._build_canvas(initial_size)
-        for var in (self.pen_width_var, self.hl_width_var, self.dash_var, self.font_var, self.text_size_var,
-                    self.angle_var):
-            var.trace_add("write", lambda *a: self._on_style_change())
+        self._style_vars = {"pen_width": self.pen_width_var, "dash": self.dash_var, "hl_width": self.hl_width_var,
+                            "font": self.font_var, "text_size": self.text_size_var, "angle": self.angle_var}
+        for name, var in self._style_vars.items():
+            var.trace_add("write", lambda *a, name=name: self._on_style_change(name))
         self.page_var.trace_add("write", lambda *a: self._on_page_change())
         top = self.winfo_toplevel()
         top.bind("<Configure>", self._on_top_configure, add="+")
@@ -371,7 +374,7 @@ class MarkupPanel(ttk.Frame):
         self.canvas.bind("<B1-Motion>", self._motion)
         self.canvas.bind("<ButtonRelease-1>", self._release)
         self.canvas.bind("<ButtonPress-3>", self._open_shape_menu)
-        self.canvas.bind("<Double-Button-1>", lambda e: self.edit_text_at(e.x, e.y))
+        self.canvas.bind("<Double-Button-1>", self._double_press)
 
     # --- scale and coordinates ----------------------------------------------------------------------
 
@@ -547,8 +550,8 @@ class MarkupPanel(ttk.Frame):
         """Shows another drawing of the same kind (blank page → blank page) (Open)."""
         self.finish_text()
         self.cancel_crop()  # the pending box belonged to the old picture
+        self._deselect()
         self.drawing = drawing
-        self.selected = None
         self.page_var.set(drawing.preset)  # the trace writes the preset to the model, redraws and tells the owner
         self._update_tool_controls()
         self._changed()
@@ -558,8 +561,8 @@ class MarkupPanel(ttk.Frame):
     def set_tool(self, tool_id: str) -> None:
         self.finish_text()
         self.cancel_crop()
+        self._deselect()
         self.tool_var.set(tool_id)
-        self.selected = None
         if tool_id == "text":
             self.angle_var.set(0)  # a new text starts straight; the angle of the last selected text is not kept
         self._update_tool_controls()
@@ -570,12 +573,11 @@ class MarkupPanel(ttk.Frame):
 
     def _style_kind(self) -> str:
         """Which state the controls belong to: 'highlighter', 'text', 'stroke' or 'none'."""
-        tool = self.tool_var.get()
-        if tool == "select" and self.selected is not None and self.selected < len(self.drawing.shapes):
-            shape = self.drawing.shapes[self.selected]
-            if isinstance(shape, Text):
+        tool, shapes = self.tool_var.get(), self._selected_shapes()
+        if shapes:
+            if all(isinstance(s, Text) for s in shapes):
                 return "text"
-            return "highlighter" if isinstance(shape, Pen) and shape.highlighter else "stroke"
+            return "highlighter" if all(isinstance(s, Pen) and s.highlighter for s in shapes) else "stroke"
         if tool == "highlighter":
             return "highlighter"
         if tool == "text":
@@ -587,9 +589,10 @@ class MarkupPanel(ttk.Frame):
     def set_color(self, color: str) -> None:
         if self._style_kind() == "highlighter":
             self.hl_color = color
+            self._on_style_change("hl_color")
         else:
             self.pen_color = color
-        self._on_style_change()
+            self._on_style_change("pen_color")
 
     def choose_other_color(self) -> None:
         color = colorchooser.askcolor(color=self._current_color(), parent=self)[1]
@@ -598,14 +601,14 @@ class MarkupPanel(ttk.Frame):
 
     def _fill_applies(self) -> bool:
         """Whether to show the fill control: rectangle / ellipse tool, or a selected rectangle / ellipse."""
-        tool = self.tool_var.get()
-        if tool == "select" and self.selected is not None and self.selected < len(self.drawing.shapes):
-            return isinstance(self.drawing.shapes[self.selected], (Rect, Ellipse))
-        return tool in ("rect", "ellipse")
+        shapes = self._selected_shapes()
+        if shapes:
+            return any(isinstance(s, (Rect, Ellipse)) for s in shapes)
+        return self.tool_var.get() in ("rect", "ellipse")
 
     def set_fill(self, color: str | None) -> None:
         self.fill_color = color
-        self._on_style_change()
+        self._on_style_change("fill_color")
 
     def choose_other_fill(self) -> None:
         color = colorchooser.askcolor(color=self.fill_color or "#ffffff", parent=self)[1]
@@ -655,23 +658,37 @@ class MarkupPanel(ttk.Frame):
             self._page_btn.configure(text=preset_label(self.drawing.preset))
             self._rotate_btn.state(["!disabled" if self.drawing.can_rotate else "disabled"])
 
-    def _on_style_change(self) -> None:
-        i = self.selected
-        if not self._syncing and i is not None and self._text_editor is None and i < len(self.drawing.shapes):
-            shape = self.drawing.shapes[i]
-            if isinstance(shape, Text):
-                new = replace(shape, size_pt=float(self.text_size_var.get()), font=self.font_var.get(),
-                              color=self.pen_color)
-                if self.angle_var.get() != round(shape.angle):
-                    new = turned_text(new, self.angle_var.get(), *self._text_size(new))
-            elif isinstance(shape, Pen) and shape.highlighter:
-                new = replace(shape, style=self._hl_style())
-            elif isinstance(shape, (Rect, Ellipse)):
-                new = replace(shape, style=self._stroke_style(), fill=self.fill_color)
-            else:
-                new = replace(shape, style=self._stroke_style())
-            if new != shape:
-                self.drawing.replace(i, new)
+    def _style_state(self) -> dict:
+        return {"pen_color": self.pen_color, "fill_color": self.fill_color, "hl_color": self.hl_color,
+                **{name: var.get() for name, var in self._style_vars.items()}}
+
+    def _restyled(self, shape, field: str):
+        """Copy of the shape with one style field taken from the toolbar; the shape itself if it has no such field."""
+        value = self._style_state()[field]
+        if isinstance(shape, Text):
+            if field == "angle":
+                return shape if value == round(shape.angle) else turned_text(shape, value, *self._text_size(shape))
+            name = {"pen_color": "color", "font": "font", "text_size": "size_pt"}.get(field)
+            return replace(shape, **{name: float(value) if name == "size_pt" else value}) if name else shape
+        if field == "fill_color":
+            return replace(shape, fill=value) if isinstance(shape, (Rect, Ellipse)) else shape
+        if isinstance(shape, Pen) and shape.highlighter:
+            name = {"hl_color": "color", "hl_width": "width_pt"}.get(field)
+        else:
+            name = {"pen_color": "color", "pen_width": "width_pt", "dash": "dash"}.get(field)
+        return replace(shape, style=replace(shape.style, **{name: value})) if name else shape
+
+    def _on_style_change(self, field: str) -> None:
+        """A style was chosen: it applies to the selected shapes and to the marks drawn next."""
+        if self._syncing:
+            return
+        if self._own_style is not None and field != "angle":  # a new text starts straight
+            self._own_style[field] = self._style_state()[field]
+        if self._text_editor is None:
+            shapes = self.drawing.shapes
+            new = {i: self._restyled(shapes[i], field) for i in self.selection if i < len(shapes)}
+            if any(shape != shapes[i] for i, shape in new.items()):
+                self.drawing.replace_many(new)
                 self._update_tool_controls()
                 self._changed()
                 return
@@ -701,6 +718,47 @@ class MarkupPanel(ttk.Frame):
         self._update_tool_controls()
 
     # --- select, move, delete, eraser, undo ---------------------------------------------------------
+
+    @property
+    def selected(self) -> int | None:
+        """Index of the selected shape; None if none or several are selected."""
+        return self.selection[0] if len(self.selection) == 1 else None
+
+    @selected.setter
+    def selected(self, i: int | None) -> None:
+        self.selection = () if i is None else (i,)
+
+    def _selected_shapes(self) -> list:
+        return [self.drawing.shapes[i] for i in self.selection if i < len(self.drawing.shapes)]
+
+    def _select(self, indices: Sequence[int]) -> None:
+        """Selects these shapes. The tool does not change: a drawing tool gets its own style back in _deselect."""
+        if self._own_style is None and self.tool_var.get() != "select":
+            self._own_style = self._style_state()
+        self.selection = tuple(indices)
+        if self.selected is not None:
+            self._sync_toolbar(self.drawing.shapes[self.selected])
+        else:
+            self._update_tool_controls()
+        self.redraw()
+
+    def _deselect(self) -> None:
+        """Clears the selection and drops a drag in progress; a drawing tool gets its own style back."""
+        self.selection = ()
+        self._drag = None
+        self._shape_preview = {}
+        self.canvas.delete("preview")
+        own, self._own_style = self._own_style, None
+        if own is None:
+            return
+        self._syncing = True
+        try:
+            self.pen_color, self.fill_color, self.hl_color = own["pen_color"], own["fill_color"], own["hl_color"]
+            for name, var in self._style_vars.items():
+                var.set(own[name])
+        finally:
+            self._syncing = False
+        self._update_tool_controls()
 
     def _key(self, action):
         """Window shortcut; while the text box or the zoom box is being typed in, the key goes there."""
@@ -749,13 +807,6 @@ class MarkupPanel(ttk.Frame):
         boxes = tool in ("line", "arrow", "rect", "ellipse")
         return self._hit_index(x, y, text_only=tool == "text", interior=boxes, filled=boxes)
 
-    def _select_shape(self, i: int) -> None:
-        """Selects the shape and switches to the Select tool: it can be moved, deleted or restyled at once."""
-        self.set_tool("select")
-        self.selected = i
-        self._sync_toolbar(self.drawing.shapes[i])
-        self.redraw()
-
     # --- handle for turning a text ------------------------------------------------------------------
 
     def _handle(self, shape: Text) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -784,7 +835,7 @@ class MarkupPanel(ttk.Frame):
 
     def _turned(self, event, drag: dict) -> Text:
         """The text while its handle is dragged: whole degrees; snaps to right angles; Shift: 15° steps."""
-        shape = self.drawing.shapes[drag["index"]]
+        shape = self.drawing.shapes[drag["turn"]]
         w, h = self._text_size(shape)
         x0, y0, x1, y1 = text_box(shape, w, h)
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -809,32 +860,38 @@ class MarkupPanel(ttk.Frame):
 
     def delete_selected(self) -> None:
         self.finish_text()
-        if self.selected is not None and self.selected < len(self.drawing.shapes):
-            self.drawing.delete(self.selected)
-            self.selected = None
+        if self._selected_shapes():
+            self.drawing.delete_many(self.selection)
+            self._deselect()
             self._update_tool_controls()
             self._changed()
 
     def reorder_selected(self, front: bool) -> None:
-        """Moves the selected shape to the front (Page Up) or the back (Page Down); it stays selected."""
-        i = self.selected
-        if self._drag is not None or i is None or i >= len(self.drawing.shapes):
+        """Moves the selected shapes to the front (Page Up) or the back (Page Down); they stay selected."""
+        if self._drag is not None or not self._selected_shapes():
             return  # if the order changed while dragging, the drag would jump to another shape
-        self.selected = self.drawing.reorder(i, front)
-        if self.selected != i:
+        old, self.selection = self.selection, self.drawing.reorder_many(self.selection, front)
+        if self.selection != old:
             self._changed()
 
     def _open_shape_menu(self, event) -> None:
-        """Right-click: selects the shape under the pointer and opens the bring to front / send to back menu."""
+        """Right-click: opens the bring to front / send to back menu for the shape under the pointer.
+
+        The shape becomes selected; if it is one of several selected shapes, the menu applies to all of them.
+        """
         if self._drag is not None:
             return
         self.finish_text()
         i = self._hit_index(*self._units(event), interior=True)
         if i is None:
             return
-        self._select_shape(i)
-        for item, end in ((0, len(self.drawing.shapes) - 1), (1, 0)):  # disabled if already at the front / back
-            self._shape_menu.entryconfigure(item, state="disabled" if i == end else "normal")
+        self.cancel_crop()
+        if i not in self.selection:
+            self._select((i,))
+        n = len(self.selection)
+        for item, start in ((0, len(self.drawing.shapes) - n), (1, 0)):  # disabled if already at the front / back
+            there = sorted(self.selection) == list(range(start, start + n))
+            self._shape_menu.entryconfigure(item, state="disabled" if there else "normal")
         try:
             self._shape_menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -842,7 +899,7 @@ class MarkupPanel(ttk.Frame):
 
     def clear_all(self) -> None:
         self.finish_text()
-        self.selected = None
+        self._deselect()
         self.drawing.clear()
         self._update_tool_controls()
         self._changed()
@@ -852,7 +909,7 @@ class MarkupPanel(ttk.Frame):
         self.cancel_crop()  # undo may change the picture: the pending box would mark another place
         self.drawing.undo()
         self._sync_page()
-        self.selected = None
+        self._deselect()
         self._update_tool_controls()
         self._changed()
 
@@ -861,7 +918,7 @@ class MarkupPanel(ttk.Frame):
         self.cancel_crop()
         self.drawing.redo()
         self._sync_page()
-        self.selected = None
+        self._deselect()
         self._update_tool_controls()
         self._changed()
 
@@ -871,7 +928,7 @@ class MarkupPanel(ttk.Frame):
         if not self.drawing.can_rotate:
             return
         self.drawing.rotate_page()
-        self.selected = None
+        self._deselect()
         self._sync_page()
 
     def _sync_page(self) -> None:
@@ -907,36 +964,73 @@ class MarkupPanel(ttk.Frame):
             return
         tool = self.tool_var.get()
         x, y = self._units(event)
-        self._drag = {"tool": tool, "start": (x, y), "pixel": (event.x, event.y), "points": [(x, y)]}
+        grabbed = self._grab(event, x, y)
+        had_selection = bool(self.selection)
+        if not grabbed and had_selection:
+            self._deselect()  # a drawing tool goes on drawing with this very press
+            self.redraw()
+        self._drag = {"tool": tool, "start": (x, y), "pixel": (event.x, event.y), "points": [(x, y)],
+                      "no_dot": had_selection, **grabbed}
         if tool == "crop":
             self.cancel_crop()
-            return
-        if tool == "select" and self._on_handle(event):
-            self._drag.update(index=self.selected, turn=True)
-        elif tool == "select":
-            i = self._hit_index(x, y, interior=True)
-            self.selected = i
-            self._drag["index"] = i
-            if i is not None:
-                self._sync_toolbar(self.drawing.shapes[i])
-            else:
-                self._update_tool_controls()
-            self.redraw()
         elif tool == "eraser":
             self._drag["erased"] = set()
             self._sweep((x, y), (x, y), self._drag["erased"])
             self._show_erase_marks()
 
+    def _double_press(self, event) -> None:
+        """Second press of two quick clicks: edits the text there; elsewhere it is an ordinary press."""
+        if self.edit_text_at(event.x, event.y):
+            return
+        self._press(event)
+        if self._drag is not None:
+            self._drag["no_dot"] = True  # one dot is enough for a double click
+
+    def _grab(self, event, x: float, y: float) -> dict:
+        """What this press takes hold of: {"turn": index}, {"move": indexes, "hit": index} or {} (nothing).
+
+        With the Select tool an unselected shape becomes selected; inside an unselected, unfilled box nothing is taken,
+        so that shapes in it can be framed. With a drawing tool only the line (or the text) of a selected shape counts.
+        """
+        tool = self.tool_var.get()
+        if tool != "select" and (tool not in MARK_TOOLS or not self.selection):
+            return {}
+        if self._on_handle(event):
+            return {"turn": self.selected}
+        if tool != "select":
+            i = self._hit_index(x, y, text_only=tool == "text", filled=False)
+            return {"move": self.selection, "hit": i} if i is not None and i in self.selection else {}
+        i = self._hit_index(x, y)
+        if i is None:
+            i = self._hit_index(x, y, interior=True)
+            if i not in self.selection:
+                return {}
+        elif i not in self.selection:
+            self._select((i,))
+        return {"move": self.selection, "hit": i}
+
+    def _framed(self, a: tuple[float, float], b: tuple[float, float]) -> list[int]:
+        """Indexes of the shapes that lie completely inside the frame with these corners."""
+        (x0, x1), (y0, y1) = sorted((a[0], b[0])), sorted((a[1], b[1]))
+        boxes = [self._bbox(shape) for shape in self.drawing.shapes]
+        return [i for i, k in enumerate(boxes) if x0 <= k[0] and y0 <= k[1] and k[2] <= x1 and k[3] <= y1]
+
     def _motion(self, event) -> None:
         d = self._drag
         if d is None:
             return
-        if d["tool"] == "select" and d.get("index") is not None:
+        if "turn" in d or "move" in d:
             x, y = self._units(event)
-            shape = self.drawing.shapes[d["index"]]
-            self._shape_preview = (d["index"], self._turned(event, d) if d.get("turn") else
-                                   moved(shape, x - d["start"][0], y - d["start"][1]))
+            dx, dy = x - d["start"][0], y - d["start"][1]
+            self._shape_preview = ({d["turn"]: self._turned(event, d)} if "turn" in d else
+                                   {i: moved(self.drawing.shapes[i], dx, dy) for i in d["move"]})
             self._request_redraw()
+            return
+        if d["tool"] == "select":
+            self.canvas.delete("preview")
+            s, ox, oy, _, _ = self._view()
+            corners = [c for x, y in (d["start"], self._units(event)) for c in (x * s + ox, y * s + oy)]
+            self.canvas.create_rectangle(*corners, outline=SELECTION, dash=(4, 3), tags="preview")
             return
         if d["tool"] == "crop":
             self._draw_crop_overlay(self._crop_box(d["start"], self._units(event)), buttons=False)
@@ -980,42 +1074,30 @@ class MarkupPanel(ttk.Frame):
     def _release(self, event) -> None:
         d, self._drag = self._drag, None
         self.canvas.delete("preview")
-        self._shape_preview = None
+        self._shape_preview = {}
         if d is None:
             return
-        x, y = self._end_point(event, d)
         tool = d["tool"]
-        if tool == "select":
-            i = d.get("index")
-            px0, py0 = d["pixel"]
-            if d.get("turn"):
-                new = self._turned(event, d)
-                if new.angle != self.drawing.shapes[i].angle:
-                    self.drawing.replace(i, new)
-                    self._sync_toolbar(new)
-                    self._changed()
-                else:
-                    self.redraw()
-            elif i is not None and (abs(event.x - px0) >= MIN_DRAG_PX or abs(event.y - py0) >= MIN_DRAG_PX):
-                self.drawing.move(i, x - d["start"][0], y - d["start"][1])
-                self._changed()
-            else:
-                self.redraw()
+        px0, py0 = d["pixel"]
+        dragged = abs(event.x - px0) >= MIN_DRAG_PX or abs(event.y - py0) >= MIN_DRAG_PX
+        if "turn" in d or "move" in d or tool == "select":
+            self._release_selection(event, d, dragged)
             return
+        x, y = self._end_point(event, d)
         if tool == "eraser":
             self._sweep(d["points"][-1], (x, y), d["erased"])
             if d["erased"]:
                 self.drawing.delete_many(d["erased"])
-                self.selected = None
+                self._deselect()
                 self._changed()
             return
-        if tool == "text" or tool in STROKE_TOOLS + ("highlighter",):
-            px0, py0 = d["pixel"]
-            if abs(event.x - px0) < MIN_DRAG_PX and abs(event.y - py0) < MIN_DRAG_PX and len(d["points"]) <= 2:
-                i = self._clicked_shape(tool, *d["start"])  # a click without dragging selects the shape under it
-                if i is not None:
-                    self._select_shape(i)
-                    return
+        if tool in MARK_TOOLS and not dragged and len(d["points"]) <= 2:
+            i = self._clicked_shape(tool, *d["start"])  # a click without dragging selects the shape under it
+            if i is not None:
+                self._select((i,))
+                return
+            if d["no_dot"] and tool != "text":
+                return  # this click only ended the selection, or it is the second one of a double click
         if tool == "text":
             self._open_text_editor(x, y)
             return
@@ -1038,8 +1120,7 @@ class MarkupPanel(ttk.Frame):
             else:
                 shape = Pen(tuple(pts), self._stroke_style())
         else:
-            px0, py0 = d["pixel"]
-            if abs(event.x - px0) < MIN_DRAG_PX and abs(event.y - py0) < MIN_DRAG_PX:
+            if not dragged:
                 return
             (x0, y0) = d["start"]
             if tool in ("line", "arrow"):
@@ -1050,6 +1131,27 @@ class MarkupPanel(ttk.Frame):
                 shape = Ellipse(x0, y0, x, y, self._stroke_style(), self.fill_color)
         self.drawing.add(shape)
         self._changed()
+
+    def _release_selection(self, event, d: dict, dragged: bool) -> None:
+        """End of turning, moving or framing shapes, or of a click with the Select tool."""
+        x, y = self._units(event)
+        if "turn" in d:
+            new = self._turned(event, d)
+            if new.angle != self.drawing.shapes[d["turn"]].angle:
+                self.drawing.replace(d["turn"], new)
+                self._sync_toolbar(new)
+                self._changed()
+            else:
+                self.redraw()
+        elif "move" in d and dragged:
+            dx, dy = x - d["start"][0], y - d["start"][1]
+            self.drawing.replace_many({i: moved(self.drawing.shapes[i], dx, dy) for i in d["move"]})
+            self._changed()
+        elif "move" in d:
+            self._select((d["hit"],))  # a click on one of several selected shapes leaves only that one
+        else:
+            i = self._hit_index(*d["start"], interior=True)  # a click inside an unfilled box selects it
+            self._select(self._framed(d["start"], (x, y)) if dragged else () if i is None else (i,))
 
     def _show_erase_marks(self) -> None:
         """Dashed red frame around the shapes touched by the eraser."""
@@ -1101,7 +1203,7 @@ class MarkupPanel(ttk.Frame):
             self.drawing.crop(*box)
         except ValueError:
             return
-        self.selected = None
+        self._deselect()
         self._update_tool_controls()
         self._changed()
 
@@ -1171,7 +1273,7 @@ class MarkupPanel(ttk.Frame):
             old = self.drawing.shapes[index]
             if not text.strip():
                 self.drawing.delete(index)
-                self.selected = None
+                self._deselect()
             elif text != old.text:
                 self.drawing.replace(index, replace(old, text=text))
         self._changed()
@@ -1182,17 +1284,17 @@ class MarkupPanel(ttk.Frame):
             self._close_text_editor()
             self.redraw()
 
-    def edit_text_at(self, x: int, y: int) -> None:
-        """Opens the text box to edit the text at the canvas point (double-click)."""
+    def edit_text_at(self, x: int, y: int) -> bool:
+        """Opens the text box to edit the text at the canvas point (double-click); False if there is no text."""
         self.finish_text()
         s, ox, oy, _, _ = self._view()
         i = self._hit_index((self.canvas.canvasx(x) - ox) / s, (self.canvas.canvasy(y) - oy) / s, text_only=True)
         if i is None:
-            return
+            return False
         shape = self.drawing.shapes[i]
-        self.selected = i
-        self._sync_toolbar(shape)
+        self._select((i,))
         self._open_text_editor(shape.x, shape.y, initial=shape.text, index=i)
+        return True
 
     # --- drawing --------------------------------------------------------------------------------------
 
@@ -1207,7 +1309,8 @@ class MarkupPanel(ttk.Frame):
         corners = text_corners(shape, *self._text_size(shape), pad=3 / s)
         self.canvas.create_polygon(*[c for x, y in corners for c in (x * s + ox, y * s + oy)], fill="",
                                    outline=SELECTION, dash=(4, 3), tags="sel")
-        if self.tool_var.get() == "select" and self._text_editor is None:
+        if (self.selected is not None and self._text_editor is None
+                and self.tool_var.get() in ("select",) + MARK_TOOLS):
             base, (x, y) = self._handle(shape)
             self.canvas.create_line(*base, x, y, fill=SELECTION, tags="sel")
             self.canvas.create_oval(x - HANDLE_R_PX, y - HANDLE_R_PX, x + HANDLE_R_PX, y + HANDLE_R_PX,
@@ -1238,10 +1341,9 @@ class MarkupPanel(ttk.Frame):
             return
         s, ox, oy, vw, vh = self._view()
         shown = self.drawing
-        if self._shape_preview is not None:  # the dragged shape is shown at its new place without entering the history
-            i, shape = self._shape_preview
+        if self._shape_preview:  # the dragged shapes are shown at their new place without entering the history
             shown = copy.copy(self.drawing)
-            shown.shapes = self.drawing.shapes[:i] + (shape,) + self.drawing.shapes[i + 1 :]
+            shown.shapes = tuple(self._shape_preview.get(i, shape) for i, shape in enumerate(self.drawing.shapes))
         px, py, pw, ph, origin = ox, oy, vw, vh, (0.0, 0.0)
         bounded = self._bounds() is not None
         if bounded:  # only the part visible on the canvas is drawn (memory at large zoom)
@@ -1258,8 +1360,9 @@ class MarkupPanel(ttk.Frame):
         if self.drawing.mode == "blank":
             # A4 / A3: the page is placed inside the canvas (_view), the scroll bar is not used
             self.canvas.configure(scrollregion=(0, 0, 1, 1) if bounded else (0, 0, vw, vh))
-        if self.selected is not None and self.selected < len(shown.shapes):
-            self._draw_selection(shown.shapes[self.selected])
+        for i in self.selection:
+            if i < len(shown.shapes):
+                self._draw_selection(shown.shapes[i])
         if self._text_window is not None:
             self.canvas.tag_raise(self._text_window)
         if self.pending_crop is not None:  # the darkening is placed again when the window size changes

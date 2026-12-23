@@ -1,6 +1,6 @@
 ; Snip300 setup program (Inno Setup 7). Build: build_setup.bat -> dist\Snip300-Setup-v<version>.exe
 ; Installs for the current user, without administrator rights.
-#define AppVersion "1.2.0"
+#define AppVersion "1.3.0"
 #ifndef AppName
   #define AppName "Snip300"
   #define AppGuid "{{B7C1E4A2-5D3F-4E86-9A70-3C2F18D6E300}"

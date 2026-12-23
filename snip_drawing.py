@@ -377,14 +377,25 @@ class Drawing:
 
     def reorder(self, i: int, front: bool) -> int:
         """Moves the shape to the front or the back; returns its new index. No undo step if it is already there."""
-        shape, rest = self.shapes[i], self.shapes[:i] + self.shapes[i + 1 :]
-        new = len(rest) if front else 0
-        if new != i:
-            self._change(rest + (shape,) if front else (shape,) + rest)
-        return new
+        return self.reorder_many((i,), front)[0]
+
+    def reorder_many(self, indices, front: bool) -> tuple[int, ...]:
+        """Moves the shapes to the front or the back in one undo step, in their own order; returns the new indexes."""
+        old = sorted(set(indices))
+        picked = tuple(self.shapes[i] for i in old)
+        rest = tuple(s for i, s in enumerate(self.shapes) if i not in old)
+        start = len(rest) if front else 0
+        new = list(range(start, start + len(old)))
+        if new != old:
+            self._change(rest + picked if front else picked + rest)
+        return tuple(new)
+
+    def replace_many(self, new: dict[int, Shape]) -> None:
+        """Replaces the shapes at the given indexes in one undo step."""
+        self._change(new.get(i, s) for i, s in enumerate(self.shapes))
 
     def delete_many(self, indices) -> None:
-        """Deletes the shapes at the given indexes in one undo step (eraser)."""
+        """Deletes the shapes at the given indexes in one undo step (eraser, Delete key)."""
         drop = set(indices)
         if drop:
             self._change(s for i, s in enumerate(self.shapes) if i not in drop)
