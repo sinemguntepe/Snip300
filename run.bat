@@ -7,7 +7,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-py -3 -c "import tkinter, PIL.ImageTk, mss, cairo, sv_ttk" >nul 2>nul
+py -3 -c "import tkinter, PIL.ImageTk, mss, cairo, sv_ttk, pypdfium2" >nul 2>nul
 if errorlevel 1 (
   echo Installing required packages...
   py -3 -m pip install -r requirements.txt

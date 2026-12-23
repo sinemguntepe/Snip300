@@ -12,7 +12,7 @@ import tkinter as tk
 import traceback
 from datetime import datetime
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import cairo
 from PIL import Image, ImageTk
@@ -28,10 +28,11 @@ from snip_core import (
     warnings_for,
 )
 from snip_draw import DrawingWindow
-from snip_drawing import DRAWING_PATTERNS, Drawing
+from snip_drawing import Drawing
 from snip_i18n import fmt_decimal, get_language, in_own_language, t
 from snip_icons import Tooltip, apply_logo, icon_size, make_icon
 from snip_markup import MAX_IMAGE_ZOOM, MarkupPanel
+from snip_open import PictureFile, is_picture, open_filetypes
 from snip_platform import (
     ALT_S,
     CLIPBOARD_SUPPORTED,
@@ -453,23 +454,46 @@ class App:
         return DrawingWindow(self.root)
 
     def open_file(self, path: str):
-        """Opens a saved .snip300 drawing: in the preview if it has a background, else in the blank page window."""
+        """Opens a .snip300 drawing or a picture; a blank page drawing gets its own window, the rest the preview."""
+        if is_picture(path):
+            image = self._read_picture(path)
+            return image and self._show_drawing(Drawing("image", image, "original"))  # no resizing unless chosen
         try:
             drawing = Drawing.from_json(Path(path).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             messagebox.showerror(t("err.open_title"), f"{t('err.bad_drawing')}\n\n{exc}", parent=self.root)
             return None
         if drawing.mode == "image":
-            if self.preview is not None and not self.preview.close(restore=False):
-                return None
-            self.preview = PreviewWindow(self.root, drawing.background, on_new=self.new_capture,
-                                         on_close=self._on_preview_closed, drawing=drawing)
-            return self.preview
+            return self._show_drawing(drawing)
         return DrawingWindow(self.root, drawing=drawing)
 
+    def _show_drawing(self, drawing: Drawing) -> PreviewWindow | None:
+        if self.preview is not None and not self.preview.close(restore=False):
+            return None  # "Cancel" was chosen for unsaved marks
+        self.preview = PreviewWindow(self.root, drawing.background, on_new=self.new_capture,
+                                     on_close=self._on_preview_closed, drawing=drawing)
+        return self.preview
+
+    def _read_picture(self, path: str) -> Image.Image | None:
+        """The picture in the file; asks for the page if there are several. None on an error or "Cancel"."""
+        try:
+            file = PictureFile(path)
+            try:
+                number = 1
+                if file.pages > 1:
+                    number = simpledialog.askinteger(t("dlg.page_title"), t("dlg.page", n=file.pages),
+                                                     parent=self.root, initialvalue=1, minvalue=1,
+                                                     maxvalue=file.pages)
+                return file.page(number) if number else None
+            finally:
+                file.close()
+        except (OSError, ValueError, MemoryError, RuntimeError) as exc:
+            messagebox.showerror(t("err.open_title"), str(exc) or type(exc).__name__, parent=self.root)
+            return None
+
     def open_dialog(self) -> None:
-        path = filedialog.askopenfilename(parent=self.root, title=t("dlg.open_drawing"),
-                                          filetypes=[(t("filetype.drawing"), DRAWING_PATTERNS)])
+        path = filedialog.askopenfilename(parent=self.root, title=t("dlg.open"),
+                                          filetypes=open_filetypes())
         if path:
             self.open_file(path)
 

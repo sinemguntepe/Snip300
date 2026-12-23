@@ -12,6 +12,8 @@ Pillow 13.0.0                MIT-CMU (and bundled parts,     Pillow.txt
 mss 10.2.0                   MIT                             mss.txt
 pycairo 1.29.2, cairo 1.18.6 LGPL-2.1 or MPL-1.1             pycairo-cairo-LGPL-2.1.txt, pycairo-cairo-MPL-1.1.txt
 pixman (inside cairo)        MIT                             pixman.txt
+pypdfium2 5.15.2, PDFium     Apache-2.0 or BSD-3-Clause;     pypdfium2 (folder)
+                             bundled parts: see the folder
 sv-ttk 2.6.1                 MIT                             sv-ttk.txt
 OpenSSL 3                    Apache-2.0                      OpenSSL.txt
 zlib                         zlib licence                    zlib.txt

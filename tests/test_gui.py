@@ -514,6 +514,46 @@ def test_keys_in_the_zoom_box_do_not_reach_the_drawing(app):
     assert str(pv.tk.call("focus")) != str(entry)
 
 
+# --- opening pictures ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("ext", ["png", "jpg", "tif", "pdf"])
+def test_open_picture_in_the_preview_at_its_own_size(app, tmp_path, ext):
+    snip300.save_drawing(Drawing("image", Image.new("RGB", (400, 300), "red"), "original"), tmp_path / f"a.{ext}")
+    pv = app.open_file(str(tmp_path / f"a.{ext}"))
+    assert app.preview is pv and pv.drawing.background.size == (400, 300)
+    assert pv.preset_var.get() == "original" and not pv.drawing.is_dirty
+    pv.drawing.add(Rect(10, 10, 60, 60, Style()))
+    assert pv.save_to(str(tmp_path / "b.png")) is True
+
+
+def _two_pages(tmp_path):
+    first, second = Image.new("RGB", (50, 40)), Image.new("RGB", (60, 30))
+    first.save(tmp_path / "t.tif", save_all=True, append_images=[second])
+    return str(tmp_path / "t.tif")
+
+
+@pytest.mark.parametrize("answer, size", [(2, (60, 30)), (None, None)])
+def test_open_asks_for_the_page(app, tmp_path, monkeypatch, answer, size):
+    limits = []
+    monkeypatch.setattr(snip300.simpledialog, "askinteger",
+                        lambda *a, **k: limits.append((k["minvalue"], k["maxvalue"])) or answer)
+    pv = app.open_file(_two_pages(tmp_path))
+    assert limits == [(1, 2)]
+    assert (pv.drawing.background.size if pv else None) == size
+
+
+def test_open_bad_picture_shows_message_and_keeps_the_preview(app, tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(snip300.messagebox, "showerror", lambda *a, **k: calls.append(a))
+    (tmp_path / "x.pdf").write_bytes(b"broken")
+    pv = _preview(app, (300, 200))
+    app.preview = pv
+    assert app.open_file(str(tmp_path / "x.pdf")) is None
+    assert app.open_file(str(tmp_path / "missing.png")) is None
+    assert len(calls) == 2 and app.preview is pv and pv.winfo_exists()
+
+
 # --- Esc closes the preview --------------------------------------------------------------------------
 
 

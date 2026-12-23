@@ -15,8 +15,8 @@
 
 | | |
 |---|---|
-| **Installer** | [Snip300-Setup-v1.1.1.exe](https://github.com/sinemguntepe/Snip300/releases/download/v1.1.1/Snip300-Setup-v1.1.1.exe) (18 MB) |
-| **Portable** | [Snip300-v1.1.1.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.1.1/Snip300-v1.1.1.zip) (22 MB) |
+| **Installer** | [Snip300-Setup-v1.2.0.exe](https://github.com/sinemguntepe/Snip300/releases/download/v1.2.0/Snip300-Setup-v1.2.0.exe) (21 MB) |
+| **Portable** | [Snip300-v1.2.0.zip](https://github.com/sinemguntepe/Snip300/releases/download/v1.2.0/Snip300-v1.2.0.zip) (26 MB) |
 
 The installer adds Snip300 to the Start menu and to the list of installed apps, without administrator rights.
 For the portable version, extract the zip and run `Snip300.exe`. Python is not needed for either.
@@ -62,6 +62,7 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 
 - **Exact sizes:** choose single column or full page; the pixel size, the printed size and the scale are shown before you save.
 - **Clear warnings:** the program tells you when a snip has to be enlarged to reach the width.
+- **Open existing files:** PNG, JPEG, TIFF and PDF open in the preview; draw on them, crop them, save them at 300 dpi.
 - **Editable later:** save as an editable `.snip300` drawing to reopen it and change the marks.
 - **One shortcut:** `Alt+S` captures the whole monitor while the program is running.
 - **Zoom:** mouse wheel, or type a percentage.
@@ -76,7 +77,7 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 ## Running
 
 - Double-click **`run.bat`**. On the first run it installs the required packages (Pillow, mss, pycairo,
-  sv-ttk) itself.
+  sv-ttk, pypdfium2) itself.
 - **`create_shortcut.bat`** puts a **Snip300** shortcut on the desktop and in the Start menu; type
   "Snip300" in the Start menu search to start the program. Run it again if you move the folder.
 
@@ -84,7 +85,7 @@ the current pixel sizes follow them; new sizes may be added in later versions.
 
 - Double-click **`build_exe.bat`**. When it finishes, `dist\Snip300.exe` is created.
   You can move this file anywhere or put a shortcut on the desktop; it no longer needs Python.
-- **`build_setup.bat`** makes the installer (`dist\Snip300-Setup-v1.1.1.exe`). It also needs
+- **`build_setup.bat`** makes the installer (`dist\Snip300-Setup-v1.2.0.exe`). It also needs
   [Inno Setup 7](https://jrsoftware.org/isinfo.php).
 - SmartScreen or an antivirus program may warn about unsigned `.exe` files.
 
@@ -175,8 +176,14 @@ over an icon to see its name.
     height is cut to the drawing (2 mm at the top and bottom). A4 (8268 × 11693 px) and A3
     (11693 × 16535 px) are saved as whole pages; an uncompressed A3 TIFF is about 580 MB.
   - To change the marks later, save once more and choose **Editable drawing (Snip300)** as the file type in the
-    save window. Open this `.snip300` file with **Open** (`Ctrl+O`) in the main window. Other file types
-    cannot be edited again, and the program writes no extra file.
+    save window. Open this `.snip300` file with **Open** (`Ctrl+O`) in the main window. In other file types
+    the marks become part of the picture. The program writes no extra file.
+- **Open** (`Ctrl+O`, main window): `.snip300` drawings, PNG, JPEG, TIFF and PDF.
+  - A picture opens at its own pixel size, with **Original size** selected. The output is always 300 dpi, so check
+    the printed size on the information line, especially for files with another dpi.
+  - A PDF page is turned into a picture at 300 dpi. If a PDF or TIFF has several pages, the program asks which
+    page to open. Password-protected PDF files are not opened.
+  - Transparent parts become white. Pictures over 200 million pixels are not opened.
 - If you close the window or take a new snip while there are unsaved marks, the program asks
   (Save / Don't save / Cancel).
 
@@ -237,6 +244,7 @@ Files:
 | `snip_theme.py` | Dark and light mode, Mica background, title bars |
 | `snip_drawing.py` | Drawing model: shapes, undo/redo, output size, `.snip300` format |
 | `snip_render.py` | File renderer (cairo): PNG/TIFF/JPG and vector PDF |
+| `snip_open.py` | Opening PNG, JPEG, TIFF and PDF files |
 | `snip_draw.py` | Blank page window |
 | `snip_markup.py` | Shared markup part: toolbar and canvas |
 | `snip_icons.py` | Icons drawn by the program, tooltips |
@@ -263,6 +271,7 @@ Libraries used and their licences:
 | Pillow | Image processing and saving | MIT-CMU |
 | mss | Screen capture | MIT |
 | pycairo (cairo) | File and screen rendering, PDF | LGPL-2.1 or MPL-1.1 |
+| pypdfium2 (PDFium) | Opening PDF files | Apache-2.0 or BSD-3-Clause (PDFium: BSD-3-Clause / Apache-2.0 and bundled parts) |
 | sv-ttk (Sun Valley ttk theme) | Dark and light theme | MIT |
 | Inno Setup | Building the installer only | Inno Setup License |
 | PyInstaller | Building the `.exe` only | GPLv2 or later, with a special exception for the programs it builds |

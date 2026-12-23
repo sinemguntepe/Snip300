@@ -2,3 +2,4 @@ Pillow>=10.0
 mss>=9.0
 pycairo
 sv-ttk>=2.6
+pypdfium2>=5.0
